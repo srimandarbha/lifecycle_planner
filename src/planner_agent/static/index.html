@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lifecycle Planner</title>
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Lifecycle Planner</h1>
+    </div>
+    <div class="controls">
+      <label>
+        Viewer Timezone:
+        <select id="tzSelect">
+          <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+          <option value="Asia/Hong_Kong">Asia/Hong_Kong (HKT)</option>
+          <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
+          <option value="Europe/London">Europe/London (UK)</option>
+          <option value="America/New_York">America/New_York (US)</option>
+          <option value="America/Mexico_City">America/Mexico_City (MX)</option>
+          <option value="UTC">UTC</option>
+        </select>
+      </label>
+      <label>
+        Region:
+        <select id="regionFilter">
+          <option value="">All Regions</option>
+          <option value="APAC">APAC (Post 8 PM IST)</option>
+          <option value="EMEA">EMEA (Morning IST)</option>
+          <option value="AMER">AMER (Morning IST)</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button id="tabCalendarBtn" class="tab-btn active" onclick="switchMainTab('calendar')">Calendar View</button>
+    <button id="tabManagementBtn" class="tab-btn" onclick="switchMainTab('management')">Management</button>
+  </nav>
+
+  <div class="ticker-bar" aria-live="polite">
+    <div id="liveTicker" class="ticker-track">Loading upcoming plan, warnings, and deadline status...</div>
+  </div>
+
+  <div id="calendarView">
+    <section id="calendarActionBar" class="action-bar hidden">
+      <button class="btn primary" onclick="openNewCampaignModal()">+ New Campaign (Zero-Day / Upgrade / Ad-Hoc)</button>
+      <button class="btn secondary" onclick="openEditCampaignModal()">Edit Campaign Exclusions</button>
+      <button class="btn secondary" onclick="triggerSampleRun('zero_day')">Preset: Zero-Day CVE</button>
+      <button class="btn secondary" onclick="triggerSampleRun('upgrade')">Preset: K8s Upgrade</button>
+      <button class="btn secondary" onclick="triggerSampleRun('adhoc')">Preset: MetalLB Ad-Hoc</button>
+    </section>
+
+    <main class="layout">
+    <section class="calendar-panel">
+      <div id="statusBanner" class="banner hidden"></div>
+      <div class="cal-toolbar">
+        <div class="cal-nav">
+          <button class="btn secondary" onclick="shiftMonth(-1)">&lt; Prev</button>
+          <h2 id="calMonthTitle" style="margin:0 8px;font-size:1rem;">Month</h2>
+          <button class="btn secondary" onclick="shiftMonth(1)">Next &gt;</button>
+          <button class="btn secondary" onclick="resetMonth()">Today</button>
+        </div>
+        <div class="cal-nav">
+          <button id="viewMonthBtn" class="btn primary" onclick="setViewMode('month')">Month Grid</button>
+          <button id="viewListBtn" class="btn secondary" onclick="setViewMode('list')">Agenda List</button>
+          <button id="viewCampaignsBtn" class="btn secondary" onclick="setViewMode('campaigns')">Active Campaigns</button>
+        </div>
+      </div>
+      <div id="calendarGrid" class="calendar-grid"></div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card">
+        <h3>4-Engineer Shift Coverage</h3>
+        <div id="shiftSummary" class="muted">Loading...</div>
+      </div>
+      <div class="card">
+        <h3>Active Freezes (Excel/Portal)</h3>
+        <div id="freezeList" class="muted">Loading...</div>
+      </div>
+      <div class="card">
+        <h3>Periodic Memory</h3>
+        <div id="memoryList" class="muted">Loading...</div>
+      </div>
+    </aside>
+  </main>
+  </div>
+
+  <section id="managementView" class="mgmt-panel hidden">
+    <div id="adminLoginCard" class="card" style="max-width:420px;margin:24px auto;">
+      <h3>Admin Login Required</h3>
+      <p class="muted" style="font-size:0.85rem;">Sign in as admin to manage shifts, engineer roster, and Excel freeze/migration uploads.</p>
+      <form onsubmit="adminLogin(event)">
+        <div class="form-row"><label>Username</label><input id="adminUser" required value="admin" /></div>
+        <div class="form-row"><label>Password</label><input id="adminPass" type="password" required placeholder="admin" /></div>
+        <div id="adminLoginErr" class="muted" style="color:var(--danger);margin-bottom:8px;"></div>
+        <button type="submit" class="btn primary">Sign In as Admin</button>
+      </form>
+    </div>
+
+    <div id="adminPanel" class="hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:1.1rem;">Admin Management</h2>
+        <button class="btn secondary" onclick="adminLogout()">Logout Admin</button>
+      </div>
+      <div class="mgmt-grid">
+        <div class="card">
+          <h3>Shift &amp; Engineer Roster</h3>
+          <p class="muted" style="font-size:0.85rem;">Switch between General Shift and 3-Shifts, or categorize engineers and set off-dates.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="shiftToggleBtn" class="btn secondary">Switch Shift Mode</button>
+            <button class="btn secondary" onclick="openRosterModal()">Manage Roster &amp; Categories</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Freeze &amp; Migration Excel Uploads</h3>
+          <p class="muted" style="font-size:0.85rem;">Import Embargo/Service Protection/Heightened Awareness windows or VMware→OpenShift migration schedules.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <label class="btn secondary file-btn">
+              Upload Freeze Excel
+              <input type="file" id="excelInput" accept=".xlsx" hidden />
+            </label>
+            <label class="btn secondary file-btn">
+              Upload Migration Excel
+              <input type="file" id="migrationExcelInput" accept=".xlsx" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="detailModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">CHG Details</h2>
+        <button onclick="closeModal()" class="btn secondary">Close</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=9"></script>
+</body>
+</html>
